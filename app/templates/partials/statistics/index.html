@@ -1,0 +1,141 @@
+{% macro count(n) %}{{ "{:,}".format(n) }}{% endmacro %}
+
+{% macro bar(n, high) %}
+<div class="progress progress-sm mt-1" aria-hidden="true">
+    <div class="progress-bar bg-primary" style="width: {{ 100 * n / high if high else 0 }}%"></div>
+</div>
+{% endmacro %}
+
+<div class="container py-4" hx-boost="true" hx-target="#content" hx-sync="#content:replace">
+    <div class="row align-items-end g-3 mb-4">
+        <div class="col-lg">
+            <h1 class="mb-1">Catalog statistics</h1>
+            <p class="text-secondary mb-0">Direct set inventories, excluding spares and minifigures.
+                {% if color is not none %}Only pieces in the selected color are counted.{% endif %}
+            </p>
+        </div>
+        <form class="col-lg-7" action="{{ url_for('statistics.index') }}" method="get" hx-push-url="true">
+            <div class="row g-2 align-items-end">
+                {% for field, label, current, choices in [
+                    ('theme', 'Theme', theme, theme_choices),
+                    ('color', 'Color', color, color_choices)
+                ] %}
+                <div class="col-6 col-md">
+                    <label class="form-label" for="stats-{{ field }}">{{ label }}</label>
+                    <select class="form-select" id="stats-{{ field }}" name="{{ field }}">
+                        <option value="">All {{ field }}s</option>
+                        {% for key, name in choices.items() %}
+                        <option value="{{ key }}" {% if key == current %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">Apply</button>
+                    <a class="btn btn-link" href="{{ url_for('statistics.index') }}">Reset</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {% if not set_count %}
+    <div class="empty">
+        <p class="empty-title">No sets found</p>
+        <p class="empty-subtitle text-secondary">
+            {% if theme is not none or color is not none %}Try another theme or color, or reset the filters.
+            {% else %}Statistics will appear once sets have been imported.{% endif %}
+        </p>
+    </div>
+    {% else %}
+    <dl class="row g-3 mb-4">
+        {% for label, value in [('Sets', set_count), ('Themes', themes|length), ('Colors', colors|length), ('Pieces', piece_count)] %}
+        <div class="col-6 col-sm-3">
+            <dt class="subheader">{{ label }}</dt>
+            <dd class="h1 mb-0">{{ count(value) }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <section class="card mb-3">
+                <h2 class="card-header card-title mb-0">Sets by year</h2>
+                <div class="table-responsive" style="max-height: 22rem" tabindex="0" role="region" aria-label="Sets by year">
+                    <table class="table table-vcenter card-table">
+                        <thead class="sticky-top">
+                            <tr><th>Year</th><th class="w-50">Sets</th><th>Themes</th><th>{{ "Colors" if color is none else "Pieces" }}</th></tr>
+                        </thead>
+                        <tbody>
+                            {% set peak = years|map(attribute='sets')|max %}
+                            {% for row in years %}
+                            <tr>
+                                <th scope="row">{{ row.year or 'Unknown' }}</th>
+                                <td>{{ count(row.sets) }}{{ bar(row.sets, peak) }}</td>
+                                <td>{{ count(row.themes) }}</td><td>{{ count(row.colors if color is none else row.pieces) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-header card-title mb-0">Top themes by set count</h2>
+                <table class="table table-vcenter card-table">
+                    <thead><tr><th>Theme</th><th class="w-50">Sets</th></tr></thead>
+                    <tbody>
+                        {% for row in themes[:10] %}
+                        <tr>
+                            <th scope="row">{{ theme_choices[row.id] }}</th>
+                            <td>{{ count(row.sets) }}{{ bar(row.sets, themes[0].sets) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="2">No themes assigned</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card mb-3">
+                <h2 class="card-header card-title mb-0">Colors by piece count</h2>
+                <div class="table-responsive" style="max-height: 22rem" tabindex="0" role="region" aria-label="Colors by piece count">
+                    <table class="table table-vcenter card-table">
+                        <thead class="sticky-top">
+                            <tr><th>Color</th><th class="text-end">Pieces</th><th class="text-end">Sets</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for row in colors %}
+                            <tr>
+                                <th scope="row">
+                                    <span class="avatar avatar-xs me-1" aria-hidden="true" style="background-color: {{ row.rgb|color_hex }}"></span>
+                                    {{ row.name }}
+                                </th>
+                                <td class="text-end">{{ count(row.pieces) }}</td>
+                                <td class="text-end">{{ count(row.sets) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="3">No color records</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-header card-title mb-0">Most used parts</h2>
+                <table class="table table-vcenter card-table">
+                    <thead><tr><th>Part</th><th class="text-end">Pieces</th></tr></thead>
+                    <tbody>
+                        {% for row in parts %}
+                        <tr>
+                            <th scope="row">{{ row.name }} <span class="text-secondary fw-normal">{{ row.id }}</span></th>
+                            <td class="text-end">{{ count(row.pieces) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="2">No parts in these inventories</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </div>
+    {% endif %}
+</div>
