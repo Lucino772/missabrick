@@ -10,6 +10,7 @@ from app.config import AppConfig
 from app.controllers.explore import blueprint as explore_bp
 from app.controllers.login import blueprint as login_bp
 from app.controllers.report import blueprint as report_bp
+from app.controllers.statistics import blueprint as statistics_bp
 from app.extensions import celery, db, htmx, migrate, proxy, session
 from app.inject.dao import DAOModule
 from app.inject.database import DBModule
@@ -52,6 +53,7 @@ def create_app():
     app.register_blueprint(explore_bp)
     app.register_blueprint(login_bp)
     app.register_blueprint(report_bp)
+    app.register_blueprint(statistics_bp)
 
     # CLI
     app.cli.add_command(data_cli)
